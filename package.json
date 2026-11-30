@@ -1,9 +1,13 @@
 {
-  "name": "dsh-provider-hub",
+  "name": "dsh-provider-status",
   "version": "1.3.0",
-  "description": "DeepSeek Harness 插件：在设置里一页看清「模型提供商」的三件事 —— ① 会话实际在用谁 ② 插件与 profile 配置引用了谁 ③ 谁被引用了却没人定义（悬空引用）。带一键同步：把已定义的 provider 补进引用了它的 profile，消除 NO_ADAPTER 这类「引用了不存在的供应商」故障。",
+  "description": "DeepSeek Harness 插件：实时状态页看清每个 provider/model 被谁占用、闲置多久、有无并发冲突，以及引用审计与一键同步。",
   "license": "MIT",
-  "author": "xuanbaon",
+  "author": "ACGNnsj",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ACGNnsj/dsh-provider-hub.git"
+  },
   "type": "module",
   "keywords": [
     "deepseek-harness",
