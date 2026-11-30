@@ -90,5 +90,29 @@ if (typeof Panel === 'function') {
   ok(!!hasBoundaryOrInner, '组件树里包含错误边界/内层组件')
 }
 
+// ── 状态标签：必须显示真实状态，不能一律显示「不可用」────────────────────
+// 回归点：StatusChip 是 React 组件，收到的永远是 **props 对象**。
+// 早先写成 `const StatusChip = (state) => STATUS_STATE[state]`，
+// 于是 props 对象查不到 → 一律落到 INVALID（「不可用」）——
+// 真机上 40 个渠道的状态灯全是灰的。
+// 状态逻辑已抽成纯函数 statusChipOf，这里直接验它。
+{
+  const chipOf = mod && mod.statusChipOf
+  ok(typeof chipOf === 'function', '导出了 statusChipOf（状态标签的纯逻辑）')
+  if (typeof chipOf === 'function') {
+    ok(chipOf('BUSY').text === '占用中', 'BUSY → 占用中')
+    ok(chipOf('WARM').text === '近期活跃', 'WARM → 近期活跃')
+    ok(chipOf('IDLE').text === '闲置', 'IDLE → 闲置')
+    ok(chipOf('INVALID').text === '不可用', 'INVALID → 不可用')
+    // React 组件传进来的是 props 对象 —— 这条才是真正的回归点
+    ok(chipOf({ state: 'BUSY' }).text === '占用中', 'props 对象 {state:"BUSY"} → 占用中（React 实际传法）')
+    ok(chipOf({ state: 'WARM' }).text === '近期活跃', 'props 对象 {state:"WARM"} → 近期活跃')
+    ok(chipOf({ state: 'IDLE' }).text === '闲置', 'props 对象 {state:"IDLE"} → 闲置')
+    ok(chipOf({ state: 'BUSY' }).text !== '不可用', 'props 对象不会误落到「不可用」')
+  }
+  const StatusPanel = mod && mod.StatusPanel
+  ok(typeof StatusPanel === 'function', '导出了 StatusPanel')
+}
+
 console.log(`\n=== 结果：${fail === 0 ? '全部通过' : fail + ' 项失败'} ===`)
 process.exit(fail === 0 ? 0 : 1)

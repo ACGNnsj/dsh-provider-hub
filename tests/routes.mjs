@@ -81,6 +81,25 @@ try {
   ok(rf.ok === true && Array.isArray(rf.refs), 'GET /refs 成功（' + (rf.refs || []).length + ' 处引用）')
   ok(rf.plan && Array.isArray(rf.plan.actions), '/refs 同时给出 plan')
 
+  // ── status：实时占用状态 ──────────────────────────────────────────────
+  const sta = await get('/dsh-provider-hub/status')
+  ok(sta.ok === true && Array.isArray(sta.providers), 'GET /status 成功，providers 是数组（' + (sta.providers || []).length + ' 个）')
+  ok(sta.summary && typeof sta.summary.totalProviders === 'number', '/status 给出概要数字')
+  ok(Array.isArray(sta.diagnostics), '/status 给出 diagnostics')
+  for (const p of (sta.providers || []).slice(0, 5)) {
+    ok(typeof p.providerId === 'string' && !!p.providerId, 'provider 有 providerId：' + p.providerId)
+    ok(['IDLE', 'WARM', 'BUSY', 'INVALID'].includes(p.state), 'provider ' + p.providerId + ' 的状态合法：' + p.state)
+    ok(Array.isArray(p.models), 'provider ' + p.providerId + ' 有模型槽位数组')
+  }
+  // 查询参数生效
+  const sta2 = await get('/dsh-provider-hub/status?warmWindowMs=60000&busyGraceMs=1000&limit=3')
+  ok(sta2.ok === true && sta2.warmWindowMs === 60000 && sta2.busyGraceMs === 1000, '/status 接受 warmWindowMs / busyGraceMs 查询参数')
+  for (const p of (sta2.providers || [])) {
+    for (const m of (p.models || [])) {
+      ok((m.busySessions || []).length <= 3 && (m.warmSessions || []).length <= 3, 'limit=3 生效：' + p.providerId + '/' + m.modelId)
+    }
+  }
+
   // ── state ─────────────────────────────────────────────────────────────
   const st0 = await get('/dsh-provider-hub/state')
   ok(st0.ok === true && st0.prefs && Array.isArray(st0.ignored), 'GET /state 返回偏好与忽略列表')

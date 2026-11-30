@@ -149,6 +149,22 @@ const Panel = (() => {
 
 ok(typeof Panel === 'function', '拿到 Panel 组件')
 
+/**
+ * 面板有两个视图：默认是「实时状态」，审计表格在「引用审计」页里。
+ * 这个用例断言的是审计页的表格结构，所以渲染前先切过去。
+ * （切法：找到文字为「引用审计」的按钮，点它的 onClick。）
+ */
+const switchToAuditTab = (tree) => {
+  let clicked = false
+  walk(tree, (n) => {
+    if (clicked) return
+    if (n && n.t === 'button' && typeof n.p.onClick === 'function' && textOf(n).includes('引用审计')) {
+      try { n.p.onClick(); clicked = true } catch { /* 忽略 */ }
+    }
+  })
+  return clicked
+}
+
 const render = () => {
   for (const f of framesByKey.values()) f.idx = 0 // state 保留，只把 hook 计数归零
   compStack = []
@@ -242,6 +258,9 @@ await new Promise((r) => setTimeout(r, 150)) // 让 fetch → then → setState 
 // ── 第二次渲染：此时 state 里应已有 overview / refs / state ─────────────
 let second = render()
 ok(!second.error, '带数据渲染不抛异常' + (second.error ? '：' + second.error : ''))
+// 切到「引用审计」页（默认落在「实时状态」）
+ok(switchToAuditTab(second.tree), '找到「引用审计」标签并切过去')
+second = render()
 // 把默认收起的 Section 展开（点「点击展开」标题），再取一份展开后的树
 expandAllSections(second.tree)
 second = render()

@@ -18,6 +18,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 /** 全部用例（顺序 = 由浅入深：纯逻辑 → 持久化 → 容错 → 路由 → 前端契约）。 */
 const ALL = [
   { file: 'selftest.mjs', desc: '扫描 + 纯函数 + 沙盒端到端' },
+  { file: 'activity.mjs', desc: '实时占用状态（四态判定 / 反假阳性 / LRU 聚合）' },
   { file: 'store.mjs', desc: '持久化（原子写 / 坏文件自愈 / 类型兜底）' },
   { file: 'errors.mjs', desc: '容错（故障注入：坏文件不崩、不写坏盘）' },
   { file: 'inject.mjs', desc: '注入契约（inject 声明 / 严格 ctx 挂载 / 缺服务降级）' },
