@@ -34,6 +34,7 @@
   "scripts": {
     "test": "node tests/run-all.mjs",
     "test:scan": "node tests/selftest.mjs",
+    "test:activity": "node tests/activity.mjs",
     "test:store": "node tests/store.mjs",
     "test:errors": "node tests/errors.mjs",
     "test:inject": "node tests/inject.mjs",

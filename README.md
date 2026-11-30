@@ -4,6 +4,11 @@
 
 位置：**设置 → 供应商中心**
 
+面板有两栏：
+
+- **实时状态**（默认）—— 现在哪个渠道正被占着、哪个最闲、每个 provider 具体在跑哪个模型
+- **引用审计** —— 原来的三个动作（扫描对话 / 扫描插件与配置 / 一键同步 / 换供应商）
+
 > 它解决的是这类故障：
 >
 > ```
@@ -12,7 +17,55 @@
 >
 > 也就是「桌面端好好的，命令行 / 定时那一轮一启动就退」。
 
-## 为什么会有这个问题
+## 实时状态：哪个渠道能分
+
+你手上有十几个渠道（同一家的多个 Key 各算一个），要开新会话时想知道**哪个还空着**。这一页按「能不能立刻分配」排：
+
+- 顶部 **⚡ 推荐闲置渠道** —— 按「最久没用」排序，从没用过的排最前。点「选用」直接把它设为当前会话的模型。
+- 主体按 provider 分卡片，provider 内再按**具体模型**列槽位。卡片显示状态灯、活跃会话数、会话标题、距上次活动时间。
+- 筛选：状态（全部 / 闲置 / 活跃 / 占用）、编号族分组（`nvidia* (12)` 这种自动识别）、活跃窗口（5/15/20/30/60 分钟）、搜索。
+- 卡片 / 表格双视图 —— 渠道超过一屏时切表格，一行一个 provider。
+
+### 四态怎么判的
+
+| 状态 | 含义 | 判定 |
+|---|---|---|
+| 🔴 占用中 | 正在消耗并发与 RPM，**新会话禁止分配** | 宿主活体 agent 是 `running`，或会话日志 / 最后发消息在 2 分钟内 |
+| 🟡 近期活跃 | 大概率还在连续对话，缓存尚热，建议避开 | 无占用，但活动在活跃窗口内（默认 20 分钟） |
+| 🟢 闲置 | **推荐分配** | 以上都没有 |
+| ⚪ 不可用 | 配置缺失 / 没有适配器 | 沿用引用审计的判定口径 |
+
+同一 provider 下有 ≥2 个占用会话会标红「并发冲突」。
+
+### 活跃度用哪些信号（实测得出，别乱改）
+
+| 信号 | 用不用 | 为什么 |
+|---|---|---|
+| 宿主活体 `agents` 注册表 `status === 'running'` | ✅ 用 | 唯一能证明「此刻真在占用」——投影是落盘的，正在生成的那一轮还没写进去 |
+| 会话日志 `session.v4.jsonl.zstd` 的 mtime | ✅ 用 | 只追加的事件日志，每来一个事件就 append 一次，从不整体重写 |
+| `sessionListMetadata.lastPromptAt` | ✅ 用 | 用户最后一次**发消息**的时间 |
+| 投影缓存文件的 mtime | ❌ **不用** | 那是**投影缓存的写入时间**，不是活动时间。DSH 定期重写投影文件 —— 实测 `\|lastPromptAt − 缓存mtime\|` 的中位数是**约 25 小时**。用它判活跃会把几十个渠道全误标成「占用中」，真正能用的全被藏起来 |
+| `approvalState.turnOpen` | ❌ **不用** | 会话结束后**不会清**。实测 44 个 `turnOpen=true` 的会话里，年龄中位数 27 分钟、最老的 10 天。单独拿它判 BUSY 纯属假阳性 |
+
+### provider 全集从哪来
+
+**不解析 YAML**，直接读宿主运行时：
+
+- `ctx.llm.listConfigurableProviders()` —— llm-pi-ai 声明的**全部**路由（含配置了但当前没注册的），带 displayName
+- `ctx.llm.listProviders()` —— 当前已注册适配器的路由
+- `ctx.settings.describe()` 的 `llm-pi-ai` 命名空间 —— 每个 provider 声明的模型全集
+
+这样 provider / 模型列表**天然跟着宿主的配置走**，你改了模型列表立刻生效，不用等插件重扫。
+
+内置目录里你**没配**的厂商（anthropic、azure、bedrock…几十个）默认折叠，点「显示未配置厂商」才展开 —— 否则它们会把真正能用的渠道淹掉。
+
+### 主键纪律
+
+**严格以精确 providerId 为主键**，绝不按厂商名或 baseURL 合并。`nvidia5`–`nvidia11` 是同一个 NVIDIA 站点上的 7 个独立 Key，各自独立核算占用与冷却；合并成一个「NVIDIA」会让限流判断彻底失真。
+
+## 引用审计
+
+### 为什么会有 NO_ADAPTER
 
 DSH 的 provider 引用散在三个地方，改一处其余不动：
 
@@ -24,7 +77,7 @@ DSH 的 provider 引用散在三个地方，改一处其余不动：
 
 典型链路：某个插件把「桌面当前选中的模型」原样抄进 overlay → overlay 是最后一层补丁（bundle → profile → `--patch`）→ 它指向的 profile 里根本没有那个 provider 的定义 → 那一轮 `NO_ADAPTER` 退出，连报告都不写。
 
-## 面板上的四个动作
+### 面板上的四个动作
 
 | 动作 | 做什么 | 数据来源 |
 |---|---|---|
@@ -130,16 +183,17 @@ DSH 的 provider 引用散在三个地方，改一处其余不动：
 
 ## 测试
 
-7 个用例，覆盖扫描、持久化、容错、注入契约、路由、前端契约、版式；全部不依赖 DSH 运行时，也不碰你真实的配置和偏好。
+8 个用例，覆盖扫描、实时占用状态、持久化、容错、注入契约、路由、前端契约、版式；全部不依赖 DSH 运行时，也不碰你真实的配置和偏好。
 
 ```bash
 npm test                                  # 跑全部
 npm run test:scan                         # 扫描 + 纯函数 + 沙盒端到端（临时目录里真写）
+npm run test:activity                     # 实时占用状态：四态判定 / 反假阳性 / LRU 聚合
 npm run test:store                        # 持久化：原子写 / 坏文件自愈 / 类型兜底
 npm run test:errors                       # 容错：坏文件不崩、校验不过不写盘
 npm run test:inject                       # 注入契约：inject 声明 / 严格 ctx 挂载 / 缺服务降级
 npm run test:routes                       # 路由：起真 http 打全部接口（临时数据目录）
-npm run test:client                       # 前端契约：自注册 / 槽位 / 错误边界
+npm run test:client                       # 前端契约：自注册 / 槽位 / 错误边界 / 状态标签
 npm run test:layout                       # 版式：长路径独占副行、主行不再被挤压
 ```
 
@@ -172,6 +226,7 @@ node tests/sync.mjs --apply   # 真写（先备份）
 | GET | `/dsh-provider-hub/sessions?limit=200` | 会话实际在用谁 |
 | GET | `/dsh-provider-hub/refs` | 引用与悬空判定 + 同步计划 |
 | GET | `/dsh-provider-hub/state` | 偏好 / 已忽略项 / 同步历史 / 数据目录 |
+| GET | `/dsh-provider-hub/status?warmWindowMs=&busyGraceMs=&limit=` | 实时占用状态：每个 provider/model 的 BUSY / WARM / IDLE、活跃会话、冷却时长 |
 | POST | `/dsh-provider-hub/sync` | `{apply:false}` 预演 / `{apply:true}` 写盘（先备份）—— **补定义** |
 | POST | `/dsh-provider-hub/rewrite` | `{from, to:{provider,model}, apply, kinds?, only?:{file,line}}` —— **换供应商**：把所有引用 from 的地方改成 to（带 `only` 就只改那一行），随后自动补 to 的定义 |
 | POST | `/dsh-provider-hub/prefs` | 改偏好 `{patch:{...}}` |
