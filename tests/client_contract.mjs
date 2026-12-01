@@ -7,6 +7,8 @@
  *
  *   ELECTRON_RUN_AS_NODE=1 "<DSH 安装目录>/DeepSeek Harness.exe" tests/client_contract.mjs
  */
+import { readFileSync } from 'node:fs'
+
 let captured = null
 globalThis.window = { __ModuleLoader__: { load: (m) => { captured = m } } }
 
@@ -17,6 +19,8 @@ const ok = (c, m) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) fail
 
 ok(!!captured, 'client.js 调用了 window.__ModuleLoader__.load')
 ok(captured && captured.id === 'dsh-provider-hub', 'bundle id 与包名一致（' + (captured && captured.id) + '）')
+const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+ok(pkg.name === (captured && captured.id), `package.name 与 ModuleLoader id 一致（${pkg.name} / ${captured && captured.id}）`)
 ok(captured && typeof captured.factory === 'function', 'factory 是函数')
 
 /**
