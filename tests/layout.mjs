@@ -136,11 +136,19 @@ const req = (name) => {
 const mod = captured.factory(req)
 
 // ── 渲染一次（每次把所有实例的 hook 计数归零，但 state 保留） ────────────
+// 注意：插件现在会注册三个槽位（settings.section / main / sidebar.panellist），
+// 所以必须**按槽位名**取组件，不能取「最后一次注册」——那会拿到侧栏图标。
 const Panel = (() => {
   let comp = null
   const slots = {
     get: (k) => (k === 'slots'
-      ? { inject: (slot, fn) => fn(), register: (def, c) => { comp = c; return () => {} } }
+      ? {
+        inject: (slot, fn) => fn(),
+        register: (def, c) => {
+          if (def && def.name === 'settings.section') comp = c
+          return () => {}
+        },
+      }
       : undefined),
   }
   mod.apply(slots)

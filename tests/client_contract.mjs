@@ -47,25 +47,61 @@ try {
   ok(false, 'factory 抛错：' + String(e && e.message || e))
 }
 ok(mod && Array.isArray(mod.inject) && mod.inject.includes('slots'), '导出 inject 数组：' + JSON.stringify(mod && mod.inject))
+ok(
+  mod && Array.isArray(mod.inject)
+    && mod.inject.every((n) => !n.startsWith('@deepseek-ai/')),
+  'Cordis 级 inject 只含服务名，不含包名（包名写进来会导致 fiber 起不来）',
+)
 ok(mod && typeof mod.apply === 'function', '导出 apply 函数')
+// 包级依赖必须写在 package.json 的 dsh.client.inject 里（boot 图排序）
+{
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+  const pkgInject = pkg.dsh && pkg.dsh.client && pkg.dsh.client.inject
+  ok(Array.isArray(pkgInject), 'package.json 有 dsh.client.inject 数组')
+  ok(
+    Array.isArray(pkgInject) && pkgInject.includes('@deepseek-ai/dsh-client-ui-layout'),
+    '包级依赖声明了 dsh-client-ui-layout',
+  )
+  ok(
+    Array.isArray(pkgInject) && pkgInject.includes('@deepseek-ai/dsh-client-ui-sidebar'),
+    '包级依赖声明了 dsh-client-ui-sidebar',
+  )
+}
 
 // ── 注册路径 ────────────────────────────────────────────────────────────
 const registered = []
+const injectedSlots = []
 const slotsCtx = {
   get: (k) => (k === 'slots'
     ? {
-      inject: (slot, fn) => { ok(slot === 'settings.section', '往 settings.section 槽位注入'); fn() },
+      inject: (slot, fn) => { injectedSlots.push(slot); fn() },
       register: (def, comp) => { registered.push({ def, comp }); return () => {} },
     }
     : undefined),
 }
 try {
   mod.apply(slotsCtx)
-  ok(registered.length === 1, '注册了 1 个设置分区')
-  ok(registered[0] && registered[0].def.id === 'provider-hub', '分区 id = provider-hub')
-  ok(registered[0] && typeof registered[0].def.label === 'function' && registered[0].def.label() === '供应商中心', '分区标题 = 供应商中心')
-  ok(registered[0] && typeof registered[0].comp === 'function', '分区组件是函数组件')
-  ok(typeof registered[0].def.order === 'number', '分区有排序号 ' + (registered[0] && registered[0].def.order))
+  const settingsReg = registered.find((r) => r.def.name === 'settings.section')
+  ok(!!settingsReg, '注册了设置分区')
+  ok(settingsReg && settingsReg.def.id === 'provider-hub', '分区 id = provider-hub')
+  ok(settingsReg && typeof settingsReg.def.label === 'function' && settingsReg.def.label() === '供应商中心', '分区标题 = 供应商中心')
+  ok(settingsReg && typeof settingsReg.comp === 'function', '分区组件是函数组件')
+  ok(typeof (settingsReg && settingsReg.def.order) === 'number', '分区有排序号 ' + (settingsReg && settingsReg.def.order))
+
+  // ── 侧边栏入口 ─────────────────────────────────────────────────────────
+  const mainReg = registered.find((r) => r.def.name === 'main')
+  ok(!!mainReg, '注册了 main 全局面板')
+  ok(mainReg && mainReg.def.key === 'provider-hub', 'main 槽 key = provider-hub（侧栏点击后按此 key 选中）')
+  ok(mainReg && typeof mainReg.comp === 'function', 'main 面板组件是函数组件')
+
+  const panelReg = registered.find((r) => r.def.name === 'sidebar.panellist')
+  ok(!!panelReg, '注册了 sidebar.panellist 侧栏行')
+  ok(panelReg && panelReg.def.id === 'provider-hub', '侧栏行 id = provider-hub')
+  ok(panelReg && typeof panelReg.def.label === 'function' && panelReg.def.label() === '供应商中心', '侧栏行标题 = 供应商中心')
+  ok(panelReg && typeof panelReg.def.order === 'number', '侧栏行有排序号 ' + (panelReg && panelReg.def.order))
+  ok(panelReg && typeof panelReg.comp === 'function', '侧栏行图标组件是函数组件')
+  ok(injectedSlots.includes('main'), '往 main 槽位注入')
+  ok(injectedSlots.includes('sidebar.panellist'), '往 sidebar.panellist 槽位注入')
 } catch (e) {
   ok(false, 'apply 抛错：' + String(e && e.message || e))
 }
@@ -81,9 +117,23 @@ quiet('slots 缺 register 时安静退出', () => mod.apply({ get: () => ({ inje
 quiet('slots.register 抛错时被吞掉', () => mod.apply({
   get: () => ({ inject: (s, fn) => fn(), register: () => { throw new Error('DSH 版本不匹配') } }),
 }))
+// 宿主版本没有 main / sidebar.panellist 槽位时，侧栏注册失败不得影响设置页
+quiet('侧栏槽位缺失时安静退出（设置页仍注册）', () => {
+  const regs = []
+  mod.apply({
+    get: (k) => (k === 'slots'
+      ? {
+        inject: (slot, fn) => { if (slot === 'settings.section') fn() },
+        register: (def, comp) => { regs.push({ def, comp }); return () => {} },
+      }
+      : undefined),
+  })
+  ok(regs.some((r) => r.def.name === 'settings.section'), '侧栏槽位缺失时设置页仍注册成功')
+})
 
 // ── 组件树：应能渲染出根节点，且不抛 ────────────────────────────────────
-const Panel = registered[0] && registered[0].comp
+const settingsReg = registered.find((r) => r.def.name === 'settings.section')
+const Panel = settingsReg && settingsReg.comp
 if (typeof Panel === 'function') {
   quiet('Panel() 渲染不抛异常', () => { renders.push(Panel()) })
   const node = renders[0]
@@ -92,6 +142,14 @@ if (typeof Panel === 'function') {
   const isBoundaryWrapper = node && node.t && node.t.name === 'Boundary'
   const hasBoundaryOrInner = node && (isBoundaryWrapper || (node.p && node.p.children) || node.c)
   ok(!!hasBoundaryOrInner, '组件树里包含错误边界/内层组件')
+}
+
+// 侧栏行图标组件也应能渲染出 SVG 根节点
+const panelReg = registered.find((r) => r.def.name === 'sidebar.panellist')
+if (panelReg && typeof panelReg.comp === 'function') {
+  quiet('侧栏图标组件渲染不抛异常', () => { renders.push(panelReg.comp({ size: 16 })) })
+  const iconNode = renders[renders.length - 1]
+  ok(!!iconNode && iconNode.t === 'svg', '侧栏图标根节点是 svg')
 }
 
 // ── 状态标签：必须显示真实状态，不能一律显示「不可用」────────────────────

@@ -178,5 +178,95 @@ console.log('\n=== 5. 真实数据冒烟 ===')
   console.log(`  概要：${JSON.stringify(snap.summary)}`)
 }
 
+// ── 6. 回归：内置目录厂商（已删除配置）不得算「已配置」─────────────────────
+// 真实事故：用户删掉了裸 `nvidia`，但 `llm.listConfigurableProviders()` 仍会
+// 列出 DSH 内置目录里的 `nvidia`；旧判据把「历史会话用过」当配置证据，
+// 于是它一直挂在「已配置渠道」里。运行态可用时，只认 settings / registered。
+console.log('\n=== 6. 目录厂商 vs 真实配置 ===')
+{
+  const home = mkdtempSync(join(tmpdir(), 'dsh-hub-catalog-'))
+  const prev = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  resetSessionCache()
+  try {
+    const dir = join(home, 'storages', 'session_projcache', 'sessions')
+    mkdirSync(dir, { recursive: true })
+    const write = (id, provider, model, lastPromptAt) => {
+      writeFileSync(join(dir, id + '.json'), JSON.stringify({
+        version: 1,
+        record: {
+          identity: { id, cwd: 'C:/x' },
+          rows: {
+            modelSelection: { ver: 1, seq: 1, val: { lastUsed: { provider, model }, pending: null } },
+            sessionListMetadata: { ver: 1, seq: 1, val: { lastPromptAt } },
+            approvalState: { ver: 1, seq: 1, val: { turnOpen: false } },
+            title: { ver: 1, seq: 1, val: '会话 ' + id },
+          },
+        },
+      }))
+    }
+    const now = Date.now()
+    // 已删除的 provider：只剩历史会话（50 小时前）
+    write('old', 'nvidia', 'minimaxai/minimax-m3.1-flash', now - 50 * 3600_000)
+    // 配置已删、但此刻还有会话在跑 → 必须可见且标 stale，不能折叠
+    write('live', 'ghost-live', 'some-model', now - 5_000)
+    // 正常配置的 provider
+    write('ok', 'nvidia5', 'moonshotai/kimi-k3.1-pro', now - 2 * 3600_000)
+
+    const ctx = {
+      get(name) {
+        if (name === 'llm') {
+          return {
+            // 内置目录：nvidia（没配）与 nvidia5（配了）都在里面
+            listConfigurableProviders: () => [
+              { provider: 'nvidia', displayName: 'NVIDIA' },
+              { provider: 'nvidia5', displayName: 'NVIDIA 5' },
+            ],
+            listProviders: () => [{ id: 'nvidia5', name: 'NVIDIA 5' }],
+          }
+        }
+        if (name === 'settings') {
+          return {
+            describe: () => [{
+              ns: 'llm-pi-ai',
+              value: { providers: { nvidia5: { models: [{ id: 'moonshotai/kimi-k3.1-pro' }] } } },
+            }],
+          }
+        }
+        return null
+      },
+    }
+    const snap = buildStatusSnapshot({ ctx })
+    const byId = new Map(snap.providers.map((p) => [p.providerId, p]))
+
+    const cat = byId.get('nvidia')
+    ok(cat && cat.configured === false, '只有 configurable 来源的目录厂商 configured=false')
+    ok(cat && cat.dormant === true, '目录厂商即使有历史会话也 dormant（默认折叠）')
+    ok(cat && cat.stale === false, '纯历史、无进行中会话 → 不算 stale')
+    ok(!snap.providers.filter((p) => !p.dormant).some((p) => p.providerId === 'nvidia'),
+      '目录厂商不在默认可见列表里')
+    ok(snap.summary.configuredProviders === 1,
+      `configuredProviders = ${snap.summary.configuredProviders}（期望 1，不含目录厂商）`)
+
+    const good = byId.get('nvidia5')
+    ok(good && good.configured === true && good.dormant === false, 'settings+registered 的 provider 是已配置且可见')
+
+    const stale = byId.get('ghost-live')
+    ok(stale && stale.configured === false && stale.stale === true && stale.dormant === false,
+      '配置已删但仍有会话在跑 → stale 且保持可见')
+    ok(snap.summary.staleProviders === 1, `staleProviders = ${snap.summary.staleProviders}（期望 1）`)
+
+    // 纯文件模式（无 ctx）：退回启发式，会话用过的算已配置，不至于全被折叠
+    const offline = buildStatusSnapshot({})
+    const offlineNvidia = offline.providers.find((p) => p.providerId === 'nvidia')
+    ok(offlineNvidia && offlineNvidia.configured === true, '无运行时的纯文件模式仍按会话历史兜底为已配置')
+  } finally {
+    if (prev === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prev
+    resetSessionCache()
+    try { rmSync(home, { recursive: true, force: true }) } catch { /* 忽略 */ }
+  }
+}
+
 console.log(`\n${fail === 0 ? '=== 全部通过 ===' : '=== ' + fail + ' 项失败 ==='}`)
 process.exit(fail === 0 ? 0 : 1)
