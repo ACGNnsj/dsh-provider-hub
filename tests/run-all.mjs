@@ -19,6 +19,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const ALL = [
   { file: 'selftest.mjs', desc: '扫描 + 纯函数 + 沙盒端到端' },
   { file: 'activity.mjs', desc: '实时占用状态（四态判定 / 反假阳性 / LRU 聚合）' },
+  { file: 'usage.mjs', desc: '累计用量（peak/off 合并 / 窗口边界 / 请求归属不硬分摊）' },
   { file: 'store.mjs', desc: '持久化（原子写 / 坏文件自愈 / 类型兜底）' },
   { file: 'errors.mjs', desc: '容错（故障注入：坏文件不崩、不写坏盘）' },
   { file: 'inject.mjs', desc: '注入契约（inject 声明 / 严格 ctx 挂载 / 缺服务降级）' },

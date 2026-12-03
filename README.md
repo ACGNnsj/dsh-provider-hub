@@ -4,9 +4,10 @@
 
 位置：**设置 → 供应商中心**，侧边栏也有入口（点侧栏那个节点图标直接开同一页）。
 
-面板有两栏：
+面板有三栏：
 
 - **实时状态**（默认）—— 现在哪个渠道正被占着、哪个最闲、每个 provider 具体在跑哪个模型
+- **用量统计** —— token 与请求花在哪个 provider / 模型上（按天累计，精确到模型）
 - **引用审计** —— 原来的三个动作（扫描对话 / 扫描插件与配置 / 一键同步 / 换供应商）
 
 > 它解决的是这类故障：
@@ -81,6 +82,36 @@
 ### 主键纪律
 
 **严格以精确 providerId 为主键**，绝不按厂商名或 baseURL 合并。`nvidia5`–`nvidia11` 是同一个 NVIDIA 站点上的 7 个独立 Key，各自独立核算占用与冷却；合并成一个「NVIDIA」会让限流判断彻底失真。
+
+## 用量统计：token 与请求花在哪儿
+
+想知道「这个月到底烧了多少、烧在哪个 Key 上」，看这一栏。
+
+- **时间窗口**：今天 / 近 7 天 / 近 30 天 / 全部（按**本地日历日**切，都包含今天）。
+- **按 provider 排**（token 降序），点「展开」看**每个模型**的分账。
+- 四个桶分开显示：**未缓存 / 缓存读 / 缓存写 / 输出**，一眼看出是不是全靠缓存撑着。
+- 顶部给出窗口内总 token、总请求数、provider 数、模型数、会话覆盖情况。
+
+### 口径（改之前先读）
+
+| 口径 | 说明 |
+|---|---|
+| 数据来源 | 会话投影里的 `contextActivity.days`（宿主自己写的按天累计用量），**不**回放原始日志 |
+| `peak` / `off` | **计价时段**（高峰 / 非高峰），不是两种 token —— 两套桶都计入总量 |
+| 归属粒度 | 严格按精确 `providerId` + `modelId`，不同 Key 不合并 |
+| 请求数 | `ActivityDay.requests` 只是**会话当日总请求数**，不是某个模型的请求数。所以某天只走了**一个** provider → 这天的请求数全归它；走了多个 → 谁也不归（标「请求数不完整」），**不猜分摊比例** |
+| 总请求数 | 取原始日总量，**精确**；provider / 模型行的请求数只是「能明确归属」的那部分 |
+| 没有细分的会话 | **不补算**（不用「当前模型」倒推历史），单列「N 个会话无 provider/model 细分（未补算）」 |
+
+⚠️ **本版不做价格估算** —— 计价随时段、地区、套餐而变，插件里硬编码一张价格表只会给出看起来精确的错数。要算钱请拿这里的 token 分桶去你自己那张价目表上算。
+
+### 覆盖数怎么理解
+
+- **窗口内会话** —— 这个时间窗口里有活动的会话数。
+- **有细分 N** —— 其中能精确拆到 provider / 模型的那部分。
+- **全部 M** —— 扫到的全部会话（全时段，不随窗口变）。
+
+`有细分 N` 随窗口变化，`全部 M` 不变 —— 换窗口时这两个数一起看才有意义。
 
 ## 引用审计
 
@@ -202,17 +233,18 @@ DSH 的 provider 引用散在三个地方，改一处其余不动：
 
 ## 测试
 
-8 个用例，覆盖扫描、实时占用状态、持久化、容错、注入契约、路由、前端契约、版式；全部不依赖 DSH 运行时，也不碰你真实的配置和偏好。
+9 个用例，覆盖扫描、实时占用状态、累计用量、持久化、容错、注入契约、路由、前端契约、版式；全部不依赖 DSH 运行时，也不碰你真实的配置和偏好。
 
 ```bash
 npm test                                  # 跑全部
 npm run test:scan                         # 扫描 + 纯函数 + 沙盒端到端（临时目录里真写）
 npm run test:activity                     # 实时占用状态：四态判定 / 反假阳性 / LRU 聚合
+npm run test:usage                        # 累计用量：peak/off 合并 / 窗口边界 / 请求归属不硬分摊
 npm run test:store                        # 持久化：原子写 / 坏文件自愈 / 类型兜底
 npm run test:errors                       # 容错：坏文件不崩、校验不过不写盘
 npm run test:inject                       # 注入契约：inject 声明 / 严格 ctx 挂载 / 缺服务降级
 npm run test:routes                       # 路由：起真 http 打全部接口（临时数据目录）
-npm run test:client                       # 前端契约：自注册 / 槽位 / 错误边界 / 状态标签
+npm run test:client                       # 前端契约：自注册 / 槽位 / 错误边界 / 状态标签 / 用量数字格式
 npm run test:layout                       # 版式：长路径独占副行、主行不再被挤压
 ```
 
@@ -246,6 +278,7 @@ node tests/sync.mjs --apply   # 真写（先备份）
 | GET | `/dsh-provider-status/refs` | 引用与悬空判定 + 同步计划 |
 | GET | `/dsh-provider-status/state` | 偏好 / 已忽略项 / 同步历史 / 数据目录 |
 | GET | `/dsh-provider-status/status?warmWindowMs=&busyGraceMs=&limit=` | 实时占用状态：每个 provider/model 的 BUSY / WARM / IDLE、活跃会话、冷却时长 |
+| GET | `/dsh-provider-status/usage?range=today\|7d\|30d\|all` | 累计用量：按 provider/model 分桶的 token（未缓存/缓存读/缓存写/输出）、请求数、覆盖情况 |
 | POST | `/dsh-provider-status/sync` | `{apply:false}` 预演 / `{apply:true}` 写盘（先备份）—— **补定义** |
 | POST | `/dsh-provider-status/rewrite` | `{from, to:{provider,model}, apply, kinds?, only?:{file,line}}` —— **换供应商**：把所有引用 from 的地方改成 to（带 `only` 就只改那一行），随后自动补 to 的定义 |
 | POST | `/dsh-provider-status/prefs` | 改偏好 `{patch:{...}}` |

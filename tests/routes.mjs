@@ -100,6 +100,38 @@ try {
     }
   }
 
+  // ── usage：累计用量统计 ────────────────────────────────────────────────
+  const us = await get('/dsh-provider-status/usage')
+  ok(us.ok === true && Array.isArray(us.providers), 'GET /usage 成功，providers 是数组（' + (us.providers || []).length + ' 个）')
+  ok(us.summary && typeof us.summary.providerCount === 'number', '/usage 给出概要数字')
+  ok(us.summary && typeof us.summary.totalTokens === 'number' && typeof us.summary.attributedTokens === 'number',
+    '/usage 给出总 token 与已归属 token')
+  ok(us.summary.attributedTokens <= us.summary.totalTokens, 'attributedTokens ≤ totalTokens（不补算）')
+  ok(us.summary.coveredSessions <= us.summary.activeSessions, 'coveredSessions ≤ activeSessions（窗口内）')
+  ok(us.summary.coveredSessionsAllTime <= us.summary.totalSessions, 'coveredSessionsAllTime ≤ totalSessions')
+  for (const p of (us.providers || []).slice(0, 5)) {
+    ok(typeof p.providerId === 'string' && !!p.providerId, '用量 provider 有 providerId：' + p.providerId)
+    ok(Array.isArray(p.models), '用量 provider 有模型数组：' + p.providerId)
+    ok(p.tokens && typeof p.tokens.total === 'number', '用量 provider 有 token 合计：' + p.providerId)
+    // 会话数是**数字**（不是数组）—— 界面上要直接显示，早先按数组读导致「0 个会话」
+    ok(typeof p.sessions === 'number' && p.sessions >= 0, '用量 provider 的 sessions 是数字：' + p.providerId + ' = ' + p.sessions)
+    for (const m of (p.models || [])) {
+      ok(typeof m.sessions === 'number' && m.sessions >= 0, '模型的 sessions 是数字：' + p.providerId + '/' + m.modelId + ' = ' + m.sessions)
+      ok(typeof m.days === 'number' && m.days >= 0, '模型的 days 是数字：' + p.providerId + '/' + m.modelId + ' = ' + m.days)
+      ok(m.tokens && typeof m.tokens.total === 'number', '模型有 token 合计：' + p.providerId + '/' + m.modelId)
+    }
+  }
+  // 窗口参数
+  const usAll = await get('/dsh-provider-status/usage?range=all')
+  ok(usAll.ok === true && usAll.range === 'all', '/usage?range=all 生效')
+  const usBad = await get('/dsh-provider-status/usage?range=%E6%98%A8%E5%A4%A9')
+  ok(usBad.ok === true && usBad.range === 'all', '/usage 非法窗口退到 all（不报错）')
+  const us30 = await get('/dsh-provider-status/usage?range=30d')
+  ok(us30.ok === true && us30.range === '30d', '/usage?range=30d 生效')
+  if (us30.summary && usAll.summary) {
+    ok(us30.summary.totalTokens <= usAll.summary.totalTokens, '30d 窗口 token 不超过 all 窗口')
+  }
+
   // ── state ─────────────────────────────────────────────────────────────
   const st0 = await get('/dsh-provider-status/state')
   ok(st0.ok === true && st0.prefs && Array.isArray(st0.ignored), 'GET /state 返回偏好与忽略列表')

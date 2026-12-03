@@ -176,5 +176,45 @@ if (panelReg && typeof panelReg.comp === 'function') {
   ok(typeof StatusPanel === 'function', '导出了 StatusPanel')
 }
 
+// ── 用量统计：数字格式化与占比（纯逻辑）───────────────────────────────────
+// 回归点：token 数必须能读懂（1.2K / 12.35M），占比必须带百分号，
+// 而且分母为 0 时不能变成 NaN% —— 页面刚打开、还没读到数据就会走到这里。
+{
+  const fmt = mod && mod.usageFmtNum
+  const share = mod && mod.usageShare
+  const label = mod && mod.usageRangeLabel
+  ok(typeof fmt === 'function', '导出了 usageFmtNum')
+  ok(typeof share === 'function', '导出了 usageShare')
+  ok(typeof label === 'function', '导出了 usageRangeLabel')
+  if (typeof fmt === 'function') {
+    ok(fmt(0) === '0', '0 → 0')
+    ok(fmt(999) === '999', '999 → 999（不到 K 不缩写）')
+    ok(fmt(1234) === '1.2K', '1234 → 1.2K')
+    ok(fmt(12345) === '12.3K', '12345 → 12.3K')
+    ok(fmt(12345678) === '12.35M', '12345678 → 12.35M')
+    ok(fmt(1234567890) === '1.23B', '1234567890 → 1.23B')
+    ok(!fmt(NaN).includes('NaN'), 'NaN 不会渲染成 NaN')
+    ok(fmt(undefined) === '0', 'undefined → 0')
+  }
+  if (typeof share === 'function') {
+    ok(share(1, 2) === '50.0%', '1/2 → 50.0%')
+    ok(share(1, 3) === '33.3%', '1/3 → 33.3%')
+    ok(share(1, 4) === '25.0%', '1/4 → 25.0%')
+    ok(share(0.005, 1) === '0.50%', '0.5% → 0.50%')
+    ok(share(5, 0) === '—', '分母为 0 → —（不显示 NaN%）')
+    ok(share(1, 0) === '—', '分母为 0 → —')
+    ok(share(0.0001, 1) === '<0.1%', '极小占比 → <0.1%')
+    ok(!share(1, 0).includes('NaN'), '占比不会出现 NaN%')
+  }
+  if (typeof label === 'function') {
+    ok(label('today') === '今天', 'today → 今天')
+    ok(label('7d') === '近 7 天', '7d → 近 7 天')
+    ok(label('30d') === '近 30 天', '30d → 近 30 天')
+    ok(label('all') === '全部', 'all → 全部')
+    ok(label('乱写的') === '全部', '未知窗口 → 全部')
+  }
+  ok(typeof (mod && mod.UsagePanel) === 'function', '导出了 UsagePanel')
+}
+
 console.log(`\n=== 结果：${fail === 0 ? '全部通过' : fail + ' 项失败'} ===`)
 process.exit(fail === 0 ? 0 : 1)
