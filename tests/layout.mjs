@@ -16,14 +16,14 @@ globalThis.window = { __ModuleLoader__: { load: (m) => { captured = m } } }
 // ── 假数据：都挑「路径长到没法一列显示」的样本 ────────────────────────────
 const LONG_FILE = 'C:\\Users\\example\\.dsh\\demo-profile\\headless-overlay.yml'
 const LONG_PATCH = 'C:\\Users\\example\\.dsh\\profiles\\demo-profile\\cordis.patch.yml'
-const LONG_BACKUP = 'C:\\Users\\example\\.dsh\\profiles\\demo-profile\\cordis.patch.yml.bak-provider-hub-20261030183313'
+const LONG_BACKUP = 'C:\\Users\\example\\.dsh\\profiles\\demo-profile\\cordis.patch.yml.bak-provider-status-20261030183313'
 const LONG_CWD = 'C:\\Users\\example\\Documents\\deepseek-harness\\default-workspace'
 
 const STUB = {
   '/overview': {
     ok: true,
     home: 'C:\\Users\\example\\.dsh',
-    dataDir: 'C:\\Users\\example\\.dsh\\provider-hub',
+    dataDir: 'C:\\Users\\example\\.dsh\\provider-status',
     registered: ['acme'],
     profiles: [{
       name: 'demo-profile',
@@ -62,8 +62,8 @@ const STUB = {
   },
   '/state': {
     ok: true,
-    dataDir: 'C:\\Users\\example\\.dsh\\provider-hub',
-    stateFile: 'C:\\Users\\example\\.dsh\\provider-hub\\state.json',
+    dataDir: 'C:\\Users\\example\\.dsh\\provider-status',
+    stateFile: 'C:\\Users\\example\\.dsh\\provider-status\\state.json',
     dataDirOk: true,
     prefs: { autoScan: true, showIgnored: false, maxHistory: 20 },
     ignored: [],
@@ -79,7 +79,7 @@ const STUB = {
 }
 
 globalThis.fetch = (url) => {
-  const path = String(url).replace('/dsh-provider-hub', '').split('?')[0]
+  const path = String(url).replace('/dsh-provider-status', '').split('?')[0]
   const data = STUB[path]
   return Promise.resolve({
     status: data ? 200 : 404,

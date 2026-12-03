@@ -97,7 +97,7 @@ void noDup // 去重发生在 applySync，这里只验证解析稳定
 // ---------------------------------------------------------------------------
 console.log('\n=== 6. 沙盒端到端（在临时目录里真写，不碰真实配置）===')
 {
-  const root = mkdtempSync(join(tmpdir(), 'dsh-hub-'))
+  const root = mkdtempSync(join(tmpdir(), 'dsh-status-'))
   const mk = (rel, text) => {
     const p = join(root, rel)
     mkdirSync(dirname(p), { recursive: true })

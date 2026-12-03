@@ -1,6 +1,6 @@
 # Plan: 分 Provider / Model 累计用量统计
 
-**Done means:** 「供应商中心」出现「用量统计」页，真实本机数据可按四种时间窗口查看 provider/model token 用量；全部自动化测试通过，`GET /dsh-provider-hub/usage` 返回非零真实数据，刷新页面可见。
+**Done means:** 「供应商中心」出现「用量统计」页，真实本机数据可按四种时间窗口查看 provider/model token 用量；全部自动化测试通过，`GET /dsh-provider-status/usage` 返回非零真实数据，刷新页面可见。
 
 **Not doing:** 不做价格估算；不全量回放原始日志；不把无细分会话按当前模型补算；不新增依赖；本轮不发布新 npm 版本。
 

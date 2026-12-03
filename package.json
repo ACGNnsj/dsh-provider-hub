@@ -1,12 +1,12 @@
 {
-  "name": "dsh-provider-hub",
+  "name": "dsh-provider-status",
   "version": "1.4.0",
   "description": "DeepSeek Harness 插件：实时状态页看清每个 provider/model 被谁占用、闲置多久、有无并发冲突，以及引用审计与一键同步。",
   "license": "MIT",
   "author": "ACGNnsj",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ACGNnsj/dsh-provider-hub.git"
+    "url": "https://github.com/ACGNnsj/dsh-provider-status.git"
   },
   "type": "module",
   "keywords": [

@@ -80,7 +80,7 @@ ok(r8.state === 'IDLE', 'turnOpen 挂着但 10 天没活动 → IDLE（turnOpen 
 // ── 4. 聚合：优先级、LRU、模型槽位 ────────────────────────────────────────
 console.log('\n=== 4. 聚合 ===')
 {
-  const home = mkdtempSync(join(tmpdir(), 'dsh-hub-activity-'))
+  const home = mkdtempSync(join(tmpdir(), 'dsh-status-activity-'))
   const prev = process.env.DSH_HOME
   process.env.DSH_HOME = home
   resetSessionCache()
@@ -184,7 +184,7 @@ console.log('\n=== 5. 真实数据冒烟 ===')
 // 于是它一直挂在「已配置渠道」里。运行态可用时，只认 settings / registered。
 console.log('\n=== 6. 目录厂商 vs 真实配置 ===')
 {
-  const home = mkdtempSync(join(tmpdir(), 'dsh-hub-catalog-'))
+  const home = mkdtempSync(join(tmpdir(), 'dsh-status-catalog-'))
   const prev = process.env.DSH_HOME
   process.env.DSH_HOME = home
   resetSessionCache()

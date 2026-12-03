@@ -1,5 +1,5 @@
 /**
- * 持久化自测：把 DSH_PROVIDER_HUB_DATA 指到临时目录，验证 store.js 的每一条可靠性承诺。
+ * 持久化自测：把 DSH_PROVIDER_STATUS_DATA 指到临时目录，验证 store.js 的每一条可靠性承诺。
  *
  *   ELECTRON_RUN_AS_NODE=1 "<DSH 安装目录>/DeepSeek Harness.exe" tests/store.mjs
  *
@@ -22,21 +22,21 @@ const ok = (c, m) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) fail
 
 /** 每个用例一个独立的临时数据目录，互不干扰。 */
 function withDir(fn) {
-  const dir = mkdtempSync(join(tmpdir(), 'dsh-hub-store-'))
-  const prev = process.env.DSH_PROVIDER_HUB_DATA
-  process.env.DSH_PROVIDER_HUB_DATA = dir
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-status-store-'))
+  const prev = process.env.DSH_PROVIDER_STATUS_DATA
+  process.env.DSH_PROVIDER_STATUS_DATA = dir
   try {
     return fn(dir)
   } finally {
-    if (prev === undefined) delete process.env.DSH_PROVIDER_HUB_DATA
-    else process.env.DSH_PROVIDER_HUB_DATA = prev
+    if (prev === undefined) delete process.env.DSH_PROVIDER_STATUS_DATA
+    else process.env.DSH_PROVIDER_STATUS_DATA = prev
     try { rmSync(dir, { recursive: true, force: true }) } catch { /* 忽略 */ }
   }
 }
 
 console.log('\n=== 1. 环境变量与路径 ===')
 withDir((dir) => {
-  ok(dataDir() === dir, 'DSH_PROVIDER_HUB_DATA 覆盖生效：' + dataDir())
+  ok(dataDir() === dir, 'DSH_PROVIDER_STATUS_DATA 覆盖生效：' + dataDir())
   ok(stateFile() === join(dir, 'state.json'), 'stateFile 落在数据目录下')
   const pluginDir = join(dir, '..', 'fake-plugin')
   ok(!isInside(dataDir(), pluginDir), '数据目录不在插件目录内（重装插件不会覆盖数据）')
@@ -149,12 +149,12 @@ withDir(() => {
 
 console.log('\n=== 9. 数据目录被同名文件占用 ===')
 {
-  const root = mkdtempSync(join(tmpdir(), 'dsh-hub-store-'))
-  const occupied = join(root, 'provider-hub')
-  const prev = process.env.DSH_PROVIDER_HUB_DATA
+  const root = mkdtempSync(join(tmpdir(), 'dsh-status-store-'))
+  const occupied = join(root, 'provider-status')
+  const prev = process.env.DSH_PROVIDER_STATUS_DATA
   try {
     writeFileSync(occupied, 'I am a file, not a directory', 'utf8')
-    process.env.DSH_PROVIDER_HUB_DATA = occupied
+    process.env.DSH_PROVIDER_STATUS_DATA = occupied
     const r = loadState()
     ok(r.ok === false && r.dataDirOk === false, 'loadState 明确报告数据目录不可用')
     ok(/占用|数据目录/.test(r.error), '错误信息可读：' + r.error.slice(0, 40))
@@ -163,8 +163,8 @@ console.log('\n=== 9. 数据目录被同名文件占用 ===')
     ok(s.ok === false && !!s.error, 'saveState 返回失败而不是抛异常')
     ok(statSync(occupied).isFile(), '没有破坏那个占用路径的文件')
   } finally {
-    if (prev === undefined) delete process.env.DSH_PROVIDER_HUB_DATA
-    else process.env.DSH_PROVIDER_HUB_DATA = prev
+    if (prev === undefined) delete process.env.DSH_PROVIDER_STATUS_DATA
+    else process.env.DSH_PROVIDER_STATUS_DATA = prev
     try { rmSync(root, { recursive: true, force: true }) } catch { /* 忽略 */ }
   }
 }

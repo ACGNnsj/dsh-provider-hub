@@ -33,7 +33,7 @@ function noThrow(fn, label) {
   }
 }
 
-const root = mkdtempSync(join(tmpdir(), 'dsh-hub-err-'))
+const root = mkdtempSync(join(tmpdir(), 'dsh-status-err-'))
 const mk = (rel, content) => {
   const p = join(root, rel)
   mkdirSync(dirname(p), { recursive: true })
@@ -41,13 +41,13 @@ const mk = (rel, content) => {
   return p
 }
 const prevHome = process.env.DSH_HOME
-const prevData = process.env.DSH_PROVIDER_HUB_DATA
+const prevData = process.env.DSH_PROVIDER_STATUS_DATA
 
 try {
   // ── 1. 配置目录根本不存在 ────────────────────────────────────────────
   console.log('\n=== 1. 空/不存在的 DSH_HOME ===')
   process.env.DSH_HOME = join(root, 'not-exist')
-  process.env.DSH_PROVIDER_HUB_DATA = join(root, 'data')
+  process.env.DSH_PROVIDER_STATUS_DATA = join(root, 'data')
   const c0 = noThrow(() => scanConfig(), 'scanConfig 在目录不存在时不抛')
   ok(c0 && c0.profiles.length === 0 && Array.isArray(c0.errors), '返回空 profiles + errors 数组')
   ok(c0 && c0.errors.length >= 1, '至少记了一条「没有 profiles 目录」的诊断')
@@ -209,31 +209,31 @@ try {
   const userFile = join(bdir, 'cordis.patch.yml.bak-我自己备份的')
   writeFileSync(userFile, 'user data', 'utf8')
   for (let i = 1; i <= 5; i++) {
-    writeFileSync(join(bdir, `cordis.patch.yml.bak-provider-hub-2026010${i}000000`), 'x', 'utf8')
-    writeFileSync(join(bdir, `cordis.patch.yml.bak-provider-hub-notatimestamp`), 'x', 'utf8')
+    writeFileSync(join(bdir, `cordis.patch.yml.bak-provider-status-2026010${i}000000`), 'x', 'utf8')
+    writeFileSync(join(bdir, `cordis.patch.yml.bak-provider-status-notatimestamp`), 'x', 'utf8')
   }
   const removed = pruneBackups(target, 2)
-  const left = readdirSync(bdir).filter((f) => /^cordis\.patch\.yml\.bak-provider-hub-\d{14}$/.test(f))
+  const left = readdirSync(bdir).filter((f) => /^cordis\.patch\.yml\.bak-provider-status-\d{14}$/.test(f))
   ok(removed > 0, '旧备份被清理（删了 ' + removed + ' 个）')
   ok(left.length === 2, '只保留最近 2 个（实际 ' + left.length + '）')
-  ok(left.includes('cordis.patch.yml.bak-provider-hub-20260105000000'), '保留的是最新的那两个')
+  ok(left.includes('cordis.patch.yml.bak-provider-status-20260105000000'), '保留的是最新的那两个')
   ok(existsSync(userFile), '用户自己的 .bak-* 备份没被碰')
-  ok(existsSync(join(bdir, 'cordis.patch.yml.bak-provider-hub-notatimestamp')), '不符合时间戳格式的文件不删')
+  ok(existsSync(join(bdir, 'cordis.patch.yml.bak-provider-status-notatimestamp')), '不符合时间戳格式的文件不删')
   ok(pruneBackups(target, 0) === 0, 'maxBackups=0 时完全不清理')
 
   // ── 9. 日志写不进去也不抛 ─────────────────────────────────────────
   console.log('\n=== 9. 日志容错 ===')
   const occupied = join(root, 'occupied-as-file')
   writeFileSync(occupied, 'not a dir', 'utf8')
-  process.env.DSH_PROVIDER_HUB_DATA = occupied
+  process.env.DSH_PROVIDER_STATUS_DATA = occupied
   const log = createLogger({ toConsole: false })
   const r9 = noThrow(() => { log('这条日志应该静默失败'); log('第二条', 'error') }, '数据目录不可写时写日志不抛异常')
   ok(r9 === undefined, '日志函数返回 undefined，没有副作用')
-  process.env.DSH_PROVIDER_HUB_DATA = join(root, 'data')
+  process.env.DSH_PROVIDER_STATUS_DATA = join(root, 'data')
   const log2 = createLogger({ toConsole: false })
   noThrow(() => log2('正常情况能写'), '正常情况下写日志不抛')
-  ok(existsSync(join(root, 'data', 'logs', 'provider-hub.log')), '日志文件生成在数据目录 logs/ 下')
-  ok(readFileSync(join(root, 'data', 'logs', 'provider-hub.log'), 'utf8').includes('正常情况能写'), '日志内容确实写进去了')
+  ok(existsSync(join(root, 'data', 'logs', 'provider-status.log')), '日志文件生成在数据目录 logs/ 下')
+  ok(readFileSync(join(root, 'data', 'logs', 'provider-status.log'), 'utf8').includes('正常情况能写'), '日志内容确实写进去了')
   ok(errText(new Error('炸了')).includes('炸了'), 'errText 能把异常压成文本')
   ok(errText(null) === '', 'errText(null) 返回空串')
 
@@ -247,8 +247,8 @@ try {
 } finally {
   if (prevHome === undefined) delete process.env.DSH_HOME
   else process.env.DSH_HOME = prevHome
-  if (prevData === undefined) delete process.env.DSH_PROVIDER_HUB_DATA
-  else process.env.DSH_PROVIDER_HUB_DATA = prevData
+  if (prevData === undefined) delete process.env.DSH_PROVIDER_STATUS_DATA
+  else process.env.DSH_PROVIDER_STATUS_DATA = prevData
   try { rmSync(root, { recursive: true, force: true }) } catch { /* 忽略 */ }
 }
 

@@ -4,7 +4,7 @@
  * 背景（真实事故）：v1.0.0 发布后，设置页能打开，但每个接口都返回 404。
  * 原因不是路由写错了，而是 host.js 没有 `export const inject = ['webServer']`，
  * cordis 于是拒绝 `ctx.webServer`（抛 `cannot get property "webServer" without inject`），
- * apply() 在挂路由那一步就退出了，Host 只能对 `/dsh-provider-hub/*` 回它自己的 404 页面。
+ * apply() 在挂路由那一步就退出了，Host 只能对 `/dsh-provider-status/*` 回它自己的 404 页面。
  *
  * 这类错误用「宽松假 ctx」永远测不出来，所以本用例用 tests/fake-ctx.mjs 复刻
  * cordis 的真实注入规则，逐条卡死：
@@ -21,8 +21,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 // 必须在 import host.js 之前设：apply() 会做启动自检、写日志文件，别污染真实数据目录
-const dataDir = mkdtempSync(join(tmpdir(), 'dsh-hub-inject-'))
-process.env.DSH_PROVIDER_HUB_DATA = dataDir
+const dataDir = mkdtempSync(join(tmpdir(), 'dsh-status-inject-'))
+process.env.DSH_PROVIDER_STATUS_DATA = dataDir
 
 const { makeStrictCtx } = await import('./fake-ctx.mjs')
 const mod = await import('../lib/host.js')
@@ -31,7 +31,7 @@ let fail = 0
 const ok = (c, m) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) fail++ }
 
 console.log('=== 1. 导出声明 ===')
-ok(mod.name === 'provider-hub', `导出 name = "provider-hub"（实际 ${JSON.stringify(mod.name)}）`)
+ok(mod.name === 'provider-status', `导出 name = "provider-status"（实际 ${JSON.stringify(mod.name)}）`)
 ok(typeof mod.apply === 'function', '导出 apply 函数')
 ok(Array.isArray(mod.inject), '导出 inject 数组')
 ok(Array.isArray(mod.inject) && mod.inject.includes('webServer'), 'inject 包含 webServer（缺了就会全站 404）')
@@ -55,7 +55,7 @@ ok(!threw, 'apply 不抛异常' + (threw ? '：' + threw.message : ''))
 ok(mounted.length === 1, `webServer.register 被调用 1 次（实际 ${mounted.length}）`)
 const def = mounted[0] || {}
 ok(def.kind === 'prefix', 'kind = prefix')
-ok(def.path === '/dsh-provider-hub', `path = /dsh-provider-hub（实际 ${JSON.stringify(def.path)}）`)
+ok(def.path === '/dsh-provider-status', `path = /dsh-provider-status（实际 ${JSON.stringify(def.path)}）`)
 ok(typeof def.handler === 'function', '带 handler 函数')
 
 console.log('\n=== 3. inject 漏声明时：不许抛，也不许假装挂上 ===')

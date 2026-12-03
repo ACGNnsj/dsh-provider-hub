@@ -18,7 +18,7 @@ let fail = 0
 const ok = (c, m) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) fail++ }
 
 ok(!!captured, 'client.js 调用了 window.__ModuleLoader__.load')
-ok(captured && captured.id === 'dsh-provider-hub', 'bundle id 与包名一致（' + (captured && captured.id) + '）')
+ok(captured && captured.id === 'dsh-provider-status', 'bundle id 与包名一致（' + (captured && captured.id) + '）')
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 ok(pkg.name === (captured && captured.id), `package.name 与 ModuleLoader id 一致（${pkg.name} / ${captured && captured.id}）`)
 ok(captured && typeof captured.factory === 'function', 'factory 是函数')
@@ -83,7 +83,7 @@ try {
   mod.apply(slotsCtx)
   const settingsReg = registered.find((r) => r.def.name === 'settings.section')
   ok(!!settingsReg, '注册了设置分区')
-  ok(settingsReg && settingsReg.def.id === 'provider-hub', '分区 id = provider-hub')
+  ok(settingsReg && settingsReg.def.id === 'provider-status', '分区 id = provider-status')
   ok(settingsReg && typeof settingsReg.def.label === 'function' && settingsReg.def.label() === '供应商中心', '分区标题 = 供应商中心')
   ok(settingsReg && typeof settingsReg.comp === 'function', '分区组件是函数组件')
   ok(typeof (settingsReg && settingsReg.def.order) === 'number', '分区有排序号 ' + (settingsReg && settingsReg.def.order))
@@ -91,12 +91,12 @@ try {
   // ── 侧边栏入口 ─────────────────────────────────────────────────────────
   const mainReg = registered.find((r) => r.def.name === 'main')
   ok(!!mainReg, '注册了 main 全局面板')
-  ok(mainReg && mainReg.def.key === 'provider-hub', 'main 槽 key = provider-hub（侧栏点击后按此 key 选中）')
+  ok(mainReg && mainReg.def.key === 'provider-status', 'main 槽 key = provider-status（侧栏点击后按此 key 选中）')
   ok(mainReg && typeof mainReg.comp === 'function', 'main 面板组件是函数组件')
 
   const panelReg = registered.find((r) => r.def.name === 'sidebar.panellist')
   ok(!!panelReg, '注册了 sidebar.panellist 侧栏行')
-  ok(panelReg && panelReg.def.id === 'provider-hub', '侧栏行 id = provider-hub')
+  ok(panelReg && panelReg.def.id === 'provider-status', '侧栏行 id = provider-status')
   ok(panelReg && typeof panelReg.def.label === 'function' && panelReg.def.label() === '供应商中心', '侧栏行标题 = 供应商中心')
   ok(panelReg && typeof panelReg.def.order === 'number', '侧栏行有排序号 ' + (panelReg && panelReg.def.order))
   ok(panelReg && typeof panelReg.comp === 'function', '侧栏行图标组件是函数组件')

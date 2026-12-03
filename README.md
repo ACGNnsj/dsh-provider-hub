@@ -1,4 +1,4 @@
-# dsh-provider-hub · 供应商中心
+# dsh-provider-status · 供应商中心
 
 给 [DeepSeek Harness](https://github.com/deepseek-ai)（`dsh`）加一页设置：**看清「模型提供商」这三个真相，并把不一致补齐。**
 
@@ -132,7 +132,7 @@ DSH 的 provider 引用散在三个地方，改一处其余不动：
 两种写入（换供应商 / 补定义）共用同一套安全规则：
 
 - **写前自检**：新文本必须能被重新解析、且真的改成了目标值 / 真的带上那些 provider，否则**放弃写入**，原文件保持原样。
-- **先备份**：写前复制 `*.bak-provider-hub-<时间>`，回滚就是覆盖回去；备份数量按偏好自动清理（默认每个文件留 20 个，只删本插件自己造的那种文件名）。
+- **先备份**：写前复制 `*.bak-provider-status-<时间>`，回滚就是覆盖回去；备份数量按偏好自动清理（默认每个文件留 20 个，只删本插件自己造的那种文件名）。
 - **原子替换**：先写同目录临时文件再 `rename`，中途被杀也不会留下一份被截断的 patch。
 - **一个文件失败不影响其它文件**；单个文件内多行改动从后往前改，行号不会互相错位。
 - **行号对不上就拒改**：如果那一行已经不是 `provider: <原值>`（文件被别的东西改过），这条判失败并要求重新扫描，绝不猜。
@@ -158,10 +158,10 @@ DSH 的 provider 引用散在三个地方，改一处其余不动：
 ## 数据存哪（重装不丢）
 
 ```
-<DSH_HOME>/provider-hub/                 ← 数据目录，和代码目录分居
+<DSH_HOME>/provider-status/                 ← 数据目录，和代码目录分居
   state.json          偏好 / 已忽略项 / 同步历史
   state.json.bak      上一次的内容（手工可回滚）
-  logs/provider-hub.log  运行日志（超 1MB 自动轮转）
+  logs/provider-status.log  运行日志（超 1MB 自动轮转）
 ```
 
 `<DSH_HOME>` 默认 `~/.dsh`，插件安装目录通常在 `%LOCALAPPDATA%\dsh-plugins\` 或 profile 的 `node_modules` 下 —— **更新或重装插件是整目录替换**，所以数据一律不放代码目录。可用环境变量覆盖：
@@ -169,7 +169,7 @@ DSH 的 provider 引用散在三个地方，改一处其余不动：
 | 变量 | 作用 |
 |---|---|
 | `DSH_HOME` | DSH 根目录，默认 `~/.dsh` |
-| `DSH_PROVIDER_HUB_DATA` | 本插件数据目录，默认 `$DSH_HOME/provider-hub` |
+| `DSH_PROVIDER_STATUS_DATA` | 本插件数据目录，默认 `$DSH_HOME/provider-status` |
 
 可靠性：原子写（临时文件 + rename）、写前留 `.bak`、坏 JSON 自动改名留证并退回默认值、结构版本迁移（降级安装也不丢数据）、每个字段强制类型兜底。
 
@@ -191,12 +191,12 @@ DSH 的 provider 引用散在三个地方，改一处其余不动：
 
 ```jsonc
 {
-  "dependencies": { "dsh-provider-hub": "^1.0.0" },
-  "dsh": { "profile": { "bundles": ["dsh-provider-hub"] } }
+  "dependencies": { "dsh-provider-status": "^1.0.0" },
+  "dsh": { "profile": { "bundles": ["dsh-provider-status"] } }
 }
 ```
 
-本地开发可以直接用目录联接（Windows `mklink /J`、macOS `ln -s`）链到 `profiles/<name>/node_modules/dsh-provider-hub`，改完重启 DSH 即可。
+本地开发可以直接用目录联接（Windows `mklink /J`、macOS `ln -s`）链到 `profiles/<name>/node_modules/dsh-provider-status`，改完重启 DSH 即可。
 
 **重启 DSH 生效。**
 
@@ -240,17 +240,17 @@ node tests/sync.mjs --apply   # 真写（先备份）
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/dsh-provider-hub/health` | 版本 / 目录 / 运行时长（无副作用，排查用） |
-| GET | `/dsh-provider-hub/overview` | 各 profile 的定义与默认模型、overlay、运行时注册表、计数、诊断 |
-| GET | `/dsh-provider-hub/sessions?limit=200` | 会话实际在用谁 |
-| GET | `/dsh-provider-hub/refs` | 引用与悬空判定 + 同步计划 |
-| GET | `/dsh-provider-hub/state` | 偏好 / 已忽略项 / 同步历史 / 数据目录 |
-| GET | `/dsh-provider-hub/status?warmWindowMs=&busyGraceMs=&limit=` | 实时占用状态：每个 provider/model 的 BUSY / WARM / IDLE、活跃会话、冷却时长 |
-| POST | `/dsh-provider-hub/sync` | `{apply:false}` 预演 / `{apply:true}` 写盘（先备份）—— **补定义** |
-| POST | `/dsh-provider-hub/rewrite` | `{from, to:{provider,model}, apply, kinds?, only?:{file,line}}` —— **换供应商**：把所有引用 from 的地方改成 to（带 `only` 就只改那一行），随后自动补 to 的定义 |
-| POST | `/dsh-provider-hub/prefs` | 改偏好 `{patch:{...}}` |
-| POST | `/dsh-provider-hub/ignore` | 忽略 / 取消忽略一条引用 |
-| POST | `/dsh-provider-hub/history` | 清空同步历史 `{clear:true}` |
+| GET | `/dsh-provider-status/health` | 版本 / 目录 / 运行时长（无副作用，排查用） |
+| GET | `/dsh-provider-status/overview` | 各 profile 的定义与默认模型、overlay、运行时注册表、计数、诊断 |
+| GET | `/dsh-provider-status/sessions?limit=200` | 会话实际在用谁 |
+| GET | `/dsh-provider-status/refs` | 引用与悬空判定 + 同步计划 |
+| GET | `/dsh-provider-status/state` | 偏好 / 已忽略项 / 同步历史 / 数据目录 |
+| GET | `/dsh-provider-status/status?warmWindowMs=&busyGraceMs=&limit=` | 实时占用状态：每个 provider/model 的 BUSY / WARM / IDLE、活跃会话、冷却时长 |
+| POST | `/dsh-provider-status/sync` | `{apply:false}` 预演 / `{apply:true}` 写盘（先备份）—— **补定义** |
+| POST | `/dsh-provider-status/rewrite` | `{from, to:{provider,model}, apply, kinds?, only?:{file,line}}` —— **换供应商**：把所有引用 from 的地方改成 to（带 `only` 就只改那一行），随后自动补 to 的定义 |
+| POST | `/dsh-provider-status/prefs` | 改偏好 `{patch:{...}}` |
+| POST | `/dsh-provider-status/ignore` | 忽略 / 取消忽略一条引用 |
+| POST | `/dsh-provider-status/history` | 清空同步历史 `{clear:true}` |
 
 全部走本机同源校验 + DSH 信任栅栏（`connection.requestRejection`，拿不到就退回同源判定）。
 
@@ -262,7 +262,7 @@ node tests/sync.mjs --apply   # 真写（先备份）
 先看日志，原因都写在里面：
 
 ```
-~/.dsh/provider-hub/logs/provider-hub.log
+~/.dsh/provider-status/logs/provider-status.log
 ```
 
 按出现频率排：
@@ -270,13 +270,13 @@ node tests/sync.mjs --apply   # 真写（先备份）
 | 日志里看到 | 含义 | 处理 |
 |---|---|---|
 | `cannot get property "webServer" without inject` | `host.js` 没声明 `export const inject = ['webServer']`（v1.0.0 的原始 bug） | 升级到 1.0.1+ |
-| 完全没有 `已注册路由 /dsh-provider-hub/*` 这行 | 插件没被加载，或加载后立刻退出了 | 托盘退出 DSH 再开（loader 不热读插件代码） |
+| 完全没有 `已注册路由 /dsh-provider-status/*` 这行 | 插件没被加载，或加载后立刻退出了 | 托盘退出 DSH 再开（loader 不热读插件代码） |
 | `宿主没有可用的 webServer 服务` | DSH 版本没有这个服务 | 升级 DSH |
 
 想不打开界面就确认路由在不在（`401` = 挂了且在鉴权，`404` = 没挂）：
 
 ```bash
-curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5488/dsh-provider-hub/health
+curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5488/dsh-provider-status/health
 ```
 
 ### 强依赖：`export const inject`
